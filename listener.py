@@ -4,6 +4,7 @@
 import pyaudio
 import wave
 from datetime import datetime
+import numpy as np
 
 RESPEAKER_RATE = 16000
 RESPEAKER_CHANNELS = 2
@@ -13,8 +14,8 @@ RESPEAKER_INDEX = 1  # refer to input device id
 CHUNK = 1024
 RECORD_SECONDS = 5
 
-SQUAWK_FREQUENCY_RANGE = (1000, 3000)  # Hz
-DB_THRESHOLD = -30  # dB
+SQUAWK_BAND = (1000, 3000)  # Hz
+THRESHOLD_DB = -30  # dB
 
 class Listener:
     p = pyaudio.PyAudio()
@@ -50,12 +51,23 @@ class Listener:
             wf.close()
 
     def detect_squawk(self, frames):
-        # Placeholder for squawk detection logic
-        # This function should analyze the frames and return True if a squawk is detected
-        # Simple detection logic will look for audio to surpass a dB threshold within the squawk frequency range (FFT)
+        window = np.hanning(CHUNK)
+        freqs = np.fft.rfftfreq(CHUNK, d=1 / RESPEAKER_RATE)
+        in_band = (freqs >= SQUAWK_BAND[0]) & (freqs <= SQUAWK_BAND[1])
+
+        for chunk in frames:
+            x = np.frombuffer(chunk, dtype=np.int16)            # 1. bytes -> ints
+            x = x.reshape(-1, RESPEAKER_CHANNELS).mean(axis=1)  # 2. stereo -> mono
+            x = x / 32768.0                                     # 3. scale to [-1, 1]
+            spectrum = np.abs(np.fft.rfft(x * window))          # 4. FFT
+            spectrum *= 2 / window.sum()                        # 5. full-scale sine = 1.0
+            peak_db = 20 * np.log10(spectrum[in_band].max() + 1e-12)  # 6. loudest in-band, in dB
+            if peak_db > THRESHOLD_DB:                          # 7. threshold
+                return True
         return False
 
     def listen(self):
+        # Needs to be reworked such that squawk detected frames are kept in a buuffer until a certain amount of time has passed without a squawk being detected, then write the buffer to a wav file.
         print("Listening for squawks...")
         while True:
             frames = self.get_next_frames(1)
