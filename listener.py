@@ -67,10 +67,14 @@ class Listener:
         return False
 
     def listen(self):
-        # Needs to be reworked such that squawk detected frames are kept in a buuffer until a certain amount of time has passed without a squawk being detected, then write the buffer to a wav file.
         print("Listening for squawks...")
+        frames = []
         while True:
-            frames = self.get_next_frames(1)
-            if self.detect_squawk(frames):
+            next_frame = self.get_next_frames(1)
+            if self.detect_squawk([next_frame]):
                 print("Squawk detected!")
-                self.write_wav(frames)
+                frames.append(next_frame)
+            else:
+                if frames:
+                    self.write_wav(frames)
+                    frames = []
