@@ -13,6 +13,7 @@ RESPEAKER_WIDTH = 2
 RESPEAKER_INDEX = 1  # refer to input device id
 CHUNK = 1024
 RECORD_SECONDS = 5
+SAMPLE_SIZE = 1
 
 SQUAWK_BAND = (1000, 3000)  # Hz
 THRESHOLD_DB = -30  # dB
@@ -51,9 +52,9 @@ class Listener:
             wf.close()
 
     def detect_squawk(self, frames):
-        window = np.hanning(CHUNK)
-        freqs = np.fft.rfftfreq(CHUNK, d=1 / RESPEAKER_RATE)
-        in_band = (freqs >= SQUAWK_BAND[0]) & (freqs <= SQUAWK_BAND[1])
+        window = np.hanning(CHUNK)                                          # Window function to reduce spectral leakage
+        freqs = np.fft.rfftfreq(CHUNK, d=1 / RESPEAKER_RATE)                # Frequencies corresponding to FFT bins
+        in_band = (freqs >= SQUAWK_BAND[0]) & (freqs <= SQUAWK_BAND[1])     # Boolean mask for frequencies in the squawk band
 
         for chunk in frames:
             x = np.frombuffer(chunk, dtype=np.int16)            # 1. bytes -> ints
@@ -70,10 +71,10 @@ class Listener:
         print("Listening for squawks...")
         frames = []
         while True:
-            next_frame = self.get_next_frames(1)
-            if self.detect_squawk([next_frame]):
+            next_frames = self.get_next_frames(SAMPLE_SIZE)  # list of SAMPLE_SIZE chunks (bytes each)
+            if self.detect_squawk(next_frames):
                 print("Squawk detected!")
-                frames.append(next_frame)
+                frames.extend(next_frames)  # extend, not append: keep frames a flat list of bytes
             else:
                 if frames:
                     self.write_wav(frames)
