@@ -13,7 +13,7 @@ RESPEAKER_WIDTH = 2
 RESPEAKER_INDEX = 1  # refer to input device id
 CHUNK = 1024
 RECORD_SECONDS = 5
-SAMPLE_SIZE = 1
+CHUNKS_PER_READ = 1
 
 SQUAWK_BAND = (1000, 3000)  # Hz
 THRESHOLD_DB = -30  # dB
@@ -35,7 +35,7 @@ class Listener:
         self.stream.close()
         self.p.terminate()
 
-    def get_next_frames(self, n):
+    def get_next_chunks(self, n):
         frames = []
         for i in range(n):
             data = self.stream.read(CHUNK)
@@ -69,13 +69,13 @@ class Listener:
 
     def listen(self):
         print("Listening for squawks...")
-        frames = []
+        chunks = []
         while True:
-            next_frames = self.get_next_frames(SAMPLE_SIZE)  # list of SAMPLE_SIZE chunks (bytes each)
-            if self.detect_squawk(next_frames):
+            next_chunks = self.get_next_chunks(CHUNKS_PER_READ)  # list of SAMPLE_SIZE chunks (bytes each)
+            if self.detect_squawk(next_chunks):
                 print("Squawk detected!")
-                frames.extend(next_frames)  # extend, not append: keep frames a flat list of bytes
+                chunks.extend(next_chunks)  # extend, not append: keep frames a flat list of bytes
             else:
-                if frames:
-                    self.write_wav(frames)
-                    frames = []
+                if chunks:
+                    self.write_wav(chunks)
+                    chunks = []
