@@ -105,13 +105,28 @@ Visualization and analysis of the data will be done on a server. The server will
 
 Classification of the vocalizations will be done using machine learning techniques. The data will be labeled in Raven Lite and used to train a model to classify the vocalizations. 
 
+### Listener/Server Relationship
+
+Listerner runs on board and simply detects clips with a squawk so we can significantly reduce the amount of audio being sent over the network to process on the server. This will also allow us to save clips for manual labeling later.
+
+**Options**
+
+- Send WAV files directly to server over HTTPS
+- Upload files to cloud and access them via server
+- Use Rclone, SFTP, etc... to access the files 
+
+
 ## Todo
 
 - [ ] Get data pipeline working so that others can help label and classify
+  - [x] Listener and detection
+  - [ ] Forwarder
+  - [ ] Server analysis
 - [ ] Sample and label a dataset of cockatiel vocalizations.
 - [ ] Solution for moving the mic around my apartment? Can't keep plugged into one outlet all the time
-- [ ] Might need to make things asynchronous to avoid blocking the recording thread
-- [ ] May need to stop averaging channels if delay between mics becomes too great (as SQUAWK_BAND increases in frequency)
+- [ ] Possible fixes
+  - [ ] Might need to make things asynchronous to avoid blocking the recording thread
+  - [ ] May need to stop averaging channels if delay between mics becomes too great (as SQUAWK_BAND increases in frequency)
 
 ## Journal
 
@@ -119,3 +134,7 @@ Classification of the vocalizations will be done using machine learning techniqu
 
 - Got the ReSpeaker 2-Mics Pi HAT working with a Raspberry Pi 4B. The HAT is recognized as card 3 in `arecord -l`. The default settings produce near-silent recordings, so I had to configure the mixer in `alsamixer` to enable the input path and set appropriate gain levels. Recorded a test clip at 48 kHz, which captures me whistling.
 - Loaded the [whistle clip](./notable-clips/whistle.wav) into Raven Lite and generated [a spectrogram](./assets/whistle.png). Took my first stab at labeling the clip, but this is fake data.
+
+### 2026-12-04
+
+I've been working on and off the last couple weeks to build `listener.py`. So far I have a basic detection loop in place which will detect a clip as a squawk if it hits a dB threshhold within my squawk frequency range.
