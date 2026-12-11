@@ -175,3 +175,7 @@ Listerner runs on board and simply detects clips with a squawk so we can signifi
 ### 2026-12-04
 
 I've been working on and off the last couple weeks to build `listener.py`. So far I have a basic detection loop in place which will detect a clip as a squawk if it hits a dB threshhold within my squawk frequency range.
+
+## 2026-12-11
+
+Use rsync for forwarding files to server and move project over to docker compose. Also reviewed all of listener.py to better understand squawk detection logic including Hann windowing.
