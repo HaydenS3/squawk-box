@@ -1,6 +1,7 @@
 # Author: Hayden Schroeder
 # Description: Simple listener for respeaker pi hat. With this class I should be able to easily pull, analyze, then write interesting data to a wav file.
 
+import os
 import pyaudio
 import wave
 from datetime import datetime
@@ -9,8 +10,11 @@ import numpy as np
 RESPEAKER_RATE = 16000
 RESPEAKER_CHANNELS = 2
 RESPEAKER_WIDTH = 2
-# run getDeviceInfo.py to get index
-RESPEAKER_INDEX = 1  # refer to input device id
+# Matched against PortAudio device names, case-insensitive. Looked up by name because
+# device indexes differ between the host and the container, and can change across boots.
+RESPEAKER_NAME = os.environ.get("RESPEAKER_NAME", "seeed")
+# Finished clips land here for the uploader to ship to the server.
+OUTBOX_DIR = os.environ.get("OUTBOX_DIR", "outbox")
 CHUNK = 1024
 RECORD_SECONDS = 5
 CHUNKS_PER_READ = 1
@@ -22,13 +26,23 @@ class Listener:
     p = pyaudio.PyAudio()
 
     def __init__(self):
+        os.makedirs(OUTBOX_DIR, exist_ok=True)
         self.stream = self.p.open(
             rate=RESPEAKER_RATE,
             format=self.p.get_format_from_width(RESPEAKER_WIDTH),
             channels=RESPEAKER_CHANNELS,
             input=True,
-            input_device_index=RESPEAKER_INDEX,
+            input_device_index=self.find_device(),
         )
+
+    def find_device(self):
+        names = []
+        for i in range(self.p.get_device_count()):
+            info = self.p.get_device_info_by_index(i)
+            names.append(f"{i}: {info['name']}")
+            if RESPEAKER_NAME.lower() in info["name"].lower() and info["maxInputChannels"] >= RESPEAKER_CHANNELS:
+                return i
+        raise RuntimeError(f"No input device matching '{RESPEAKER_NAME}'. Available devices:\n" + "\n".join(names))
 
     def __del__(self):
         self.stream.stop_stream()
@@ -43,13 +57,16 @@ class Listener:
         return frames
 
     def write_wav(self, frames):
-        filename = "recording-" + datetime.now().strftime("%Y%m%d-%H%M%S") + ".wav"
-        with wave.open(filename, 'wb') as wf:
+        filename = os.path.join(OUTBOX_DIR, "recording-" + datetime.now().strftime("%Y%m%d-%H%M%S") + ".wav")
+        # Write to a .tmp file and rename when done, so the uploader never ships a partial file.
+        tmp = filename + ".tmp"
+        with wave.open(tmp, 'wb') as wf:
             wf.setnchannels(RESPEAKER_CHANNELS)
             wf.setsampwidth(self.p.get_sample_size(self.p.get_format_from_width(RESPEAKER_WIDTH)))
             wf.setframerate(RESPEAKER_RATE)
             wf.writeframes(b''.join(frames))
-            wf.close()
+        os.rename(tmp, filename)
+        print(f"Wrote {filename}")
 
     def detect_squawk(self, frames):
         window = np.hanning(CHUNK)                                          # Window function to reduce spectral leakage
@@ -79,3 +96,7 @@ class Listener:
                 if chunks:
                     self.write_wav(chunks)
                     chunks = []
+
+
+if __name__ == "__main__":
+    Listener().listen()

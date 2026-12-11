@@ -79,6 +79,43 @@ arecord -D plughw:3,0 -f S16_LE -r 48000 -c 2 -d 5 -t wav test48k.wav
 
 48 kHz captures frequencies up to 24 kHz, well above the 8 kHz limit of a 16 kHz sample rate, so it keeps the harmonics in cockatiel calls.
 
+### Running in Docker
+
+`docker-compose.yml` runs two containers that share an `outbox` volume:
+
+- **listener** runs `listener/listener.py`. It records from the HAT and saves each detected squawk to the outbox. It writes `*.wav.tmp` first and renames the file when it's done.
+- **uploader** runs `uploader/uploader.sh`, which calls `rsync` every `UPLOAD_INTERVAL` seconds to send finished clips to the server. It deletes each clip only after it has transferred.
+
+The HAT's driver and mixer settings stay on the host: install the overlay and run `sudo alsactl store` there as described above. The container only opens `/dev/snd`. The listener finds the HAT by name (`RESPEAKER_NAME`, default `seeed`), not by device index, because indexes differ inside the container. Only one process can open the capture device at a time, so stop anything else using it (`arecord`, PipeWire/PulseAudio) before starting.
+
+One-time setup on the Pi:
+
+```bash
+cp .env.example .env   # then set SQUAWK_REMOTE
+```
+
+```bash
+mkdir -p deploy-keys && ssh-keygen -t ed25519 -N '' -C squawk-box-uploader -f deploy-keys/id_ed25519
+```
+
+```bash
+ssh-keyscan your-server > deploy-keys/known_hosts
+```
+
+Add `deploy-keys/id_ed25519.pub` to the server's `~/.ssh/authorized_keys`. To limit the key to writing into the inbox, prefix it with `command="rrsync -wo /srv/squawks/inbox",restrict`. When you do that, set `SQUAWK_REMOTE` to `user@server:` with no path, because `rrsync` fixes the path on the server side.
+
+Start, and follow the logs:
+
+```bash
+docker compose up -d --build
+```
+
+```bash
+docker compose logs -f
+```
+
+If the listener exits with `No input device matching 'seeed'`, the error lists the devices it can see. Set `RESPEAKER_NAME` to part of the right one.
+
 ## Design
 
 ### Goals
@@ -120,7 +157,7 @@ Listerner runs on board and simply detects clips with a squawk so we can signifi
 
 - [ ] Get data pipeline working so that others can help label and classify
   - [x] Listener and detection
-  - [ ] Forwarder
+  - [ ] Forwarder (rsync)
   - [ ] Server analysis
 - [ ] Sample and label a dataset of cockatiel vocalizations.
 - [ ] Solution for moving the mic around my apartment? Can't keep plugged into one outlet all the time

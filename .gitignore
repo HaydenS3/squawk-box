@@ -1,1 +1,5 @@
 clips/
+outbox/
+deploy-keys/
+.env
+__pycache__/

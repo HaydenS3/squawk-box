@@ -1,0 +1,4 @@
+# Only the listener and its requirements go into the build context.
+*
+!listener.py
+!requirements.txt

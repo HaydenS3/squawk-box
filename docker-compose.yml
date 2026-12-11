@@ -1,0 +1,25 @@
+services:
+  listener:
+    build: ./listener
+    devices:
+      - /dev/snd:/dev/snd   # ALSA devices; the HAT's driver stays on the host
+    group_add:
+      - audio
+    environment:
+      TZ: ${TZ:-America/Chicago}   # clip filenames use local time
+    volumes:
+      - outbox:/app/outbox
+    restart: unless-stopped
+
+  uploader:
+    build: ./uploader
+    environment:
+      SQUAWK_REMOTE: ${SQUAWK_REMOTE:?Set SQUAWK_REMOTE in .env, e.g. user@server:/srv/squawks/inbox/}
+      UPLOAD_INTERVAL: ${UPLOAD_INTERVAL:-60}
+    volumes:
+      - outbox:/outbox
+      - ./deploy-keys:/keys:ro   # id_ed25519 + known_hosts; never baked into the image
+    restart: unless-stopped
+
+volumes:
+  outbox:
